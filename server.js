@@ -1,3 +1,4 @@
+require('dotenv').config();
 import express from 'express';
 import pkg from 'pg';
 const { Pool } = pkg;
@@ -7,11 +8,11 @@ app.use(express.json());
 app.use(express.static('public'));
 
 const pool = new Pool({
-  user: 'postgres',
-  host: 'localhost',
-  database: 'calculator',
-  password: '0901',
-  port: 5432
+  user: process.env.PGUSER,
+  host: process.env.PGHOST,
+  database: process.env.PGDATABASE,
+  password: process.env.PGPASSWORD,
+  port: process.env.PGPORT
 });
 
 app.get('/api/calculations', async (req, res) => {
