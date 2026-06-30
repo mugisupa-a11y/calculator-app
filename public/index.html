@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <title>電卓アプリ</title>
+  <style>
+    body {
+      font-family: sans-serif;
+      margin: 0;
+      padding: 0;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    /* 電卓本体 */
+    .calculator {
+      width: calc(100% - 240px); /* 履歴パネル分を確保して左寄せ */
+      padding: 20px;
+    }
+
+    #display {
+      width: 100%;
+      height: 60px;
+      font-size: 32px;
+      text-align: right;
+      padding: 10px;
+      border: 1px solid #ccc;
+      margin-bottom: 20px;
+      box-sizing: border-box;
+    }
+
+    .keys {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+    }
+
+    .key {
+      padding: 20px;
+      font-size: 24px;
+      text-align: center;
+      background: #eee;
+      border-radius: 8px;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .key:active {
+      background: #ddd;
+    }
+
+    /* 履歴ボタン（画面右上に固定） */
+    .history-button {
+      position: fixed;
+      top: 10px;
+      right: 10px;
+      padding: 10px 20px;
+      background: #333;
+      color: white;
+      cursor: pointer;
+      border-radius: 6px;
+      z-index: 1000;
+    }
+
+    /* 履歴パネル（幅を小さくして左寄りに） */
+    .history-panel {
+      position: fixed;
+      right: -240px;   /* ← 画面内に収まる位置 */
+      width: 240px;    /* ← コンパクトに */
+      top: 0;
+      height: 100%;
+      background: #f7f7f7;
+      border-left: 1px solid #ccc;
+      padding: 20px;
+      box-sizing: border-box;
+      transition: right 0.3s;
+      overflow-y: auto;
+    }
+
+    .history-panel.open {
+      right: 0;
+    }
+
+    .history-item {
+      padding: 10px;
+      border-bottom: 1px solid #ccc;
+      display: flex;
+      justify-content: space-between;
+      cursor: pointer;
+    }
+
+    .delete-btn {
+      background: #f55;
+      color: white;
+      border: none;
+      padding: 4px 8px;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 履歴ボタン（固定） -->
+  <div class="history-button" onclick="toggleHistory()">履歴</div>
+
+  <!-- 電卓本体 -->
+  <div class="calculator">
+    <div id="display"></div>
+
+    <div class="keys">
+      <div class="key" onclick="press('7')">7</div>
+      <div class="key" onclick="press('8')">8</div>
+      <div class="key" onclick="press('9')">9</div>
+      <div class="key" onclick="press('/')">÷</div>
+
+      <div class="key" onclick="press('4')">4</div>
+      <div class="key" onclick="press('5')">5</div>
+      <div class="key" onclick="press('6')">6</div>
+      <div class="key" onclick="press('*')">×</div>
+
+      <div class="key" onclick="press('1')">1</div>
+      <div class="key" onclick="press('2')">2</div>
+      <div class="key" onclick="press('3')">3</div>
+      <div class="key" onclick="press('-')">−</div>
+
+      <div class="key" onclick="press('0')">0</div>
+      <div class="key" onclick="press('.')">.</div>
+      <div class="key" onclick="calculate()">=</div>
+      <div class="key" onclick="press('+')">＋</div>
+
+      <div class="key" onclick="clearDisplay()">C</div>
+    </div>
+  </div>
+
+  <!-- 履歴パネル -->
+  <div class="history-panel" id="historyPanel">
+    <h2>履歴</h2>
+    <div id="history"></div>
+  </div>
+
+  <script>
+    let expression = "";
+    let historyData = [];
+
+    function press(val) {
+      expression += val;
+      document.getElementById('display').textContent = expression;
+    }
+
+    function calculate() {
+      try {
+        const result = Function(`"use strict"; return (${expression})`)();
+        document.getElementById('display').textContent = result;
+
+        // 履歴に追加（DB連携は後で）
+        historyData.push({ expression, result });
+        renderHistory();
+
+      } catch {
+        document.getElementById('display').textContent = "Error";
+      }
+    }
+
+    function clearDisplay() {
+      expression = "";
+      document.getElementById('display').textContent = "";
+    }
+
+    function toggleHistory() {
+      const panel = document.getElementById('historyPanel');
+      panel.classList.toggle('open');
+    }
+
+    function renderHistory() {
+      const historyDiv = document.getElementById('history');
+      historyDiv.innerHTML = "";
+
+      historyData.forEach((item, index) => {
+        const div = document.createElement('div');
+        div.className = "history-item";
+
+        const text = document.createElement('span');
+        text.textContent = `${item.expression} = ${item.result}`;
+        text.onclick = () => {
+          expression = item.expression;
+          document.getElementById('display').textContent = expression;
+        };
+
+        const del = document.createElement('button');
+        del.className = "delete-btn";
+        del.textContent = "削除";
+        del.onclick = () => {
+          historyData.splice(index, 1);
+          renderHistory();
+        };
+
+        div.appendChild(text);
+        div.appendChild(del);
+        historyDiv.appendChild(div);
+      });
+    }
+    async function calculate() {
+  try {
+    const result = Function(`"use strict"; return (${expression})`)();
+    document.getElementById('display').textContent = result;
+
+    // DB に保存
+    await fetch('/api/calculations', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ expression, result })
+    });
+
+    // 履歴を再読み込み
+    loadHistory();
+
+  } catch {
+    document.getElementById('display').textContent = "Error";
+  }
+}
+async function loadHistory() {
+  const res = await fetch('/api/calculations');
+  historyData = await res.json();
+  renderHistory();
+}
+del.onclick = async () => {
+  await fetch(`/api/calculations/${item.id}`, { method: 'DELETE' });
+  loadHistory(); // 再読み込み
+};
+window.onload = () => {
+  loadHistory();
+};
+
+  </script>
+
+</body>
+</html>
