@@ -1,4 +1,6 @@
-require('dotenv').config();
+import dotenv from 'dotenv';
+dotenv.config();
+
 import express from 'express';
 import pkg from 'pg';
 const { Pool } = pkg;
